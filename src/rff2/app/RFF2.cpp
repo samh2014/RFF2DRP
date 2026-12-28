@@ -44,6 +44,7 @@ namespace merutilm::rff2 {
         refreshResizeParams(rootWindowContext->getSwapchain().getSwapchainExtent());
         askBackupLoad();
         requests.requestRecompute();
+        discordRPC.init();
     }
 
     void RFF2::initialize() {
@@ -69,6 +70,7 @@ namespace merutilm::rff2 {
     void RFF2::onQuit() {
         state.cancel();
         renderer = nullptr;
+        discordRPC.shutdown();
         NFD::Quit();
     }
 
@@ -236,6 +238,8 @@ namespace merutilm::rff2 {
 
         if (createImage)
             resolveCreateImageRequest();
+
+        discordRPC.update(rpcZoomStatus, rpcRenderStatus);
     }
 
 

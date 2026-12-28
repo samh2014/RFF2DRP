@@ -10,6 +10,8 @@
 #define CUDA_VERSION 12000
 using CUcontext = struct CUctx_st *;
 using CUstream = struct CUstream_st *;
+typedef struct CUarray_st *CUarray;
+typedef struct CUDA_ARRAY3D_DESCRIPTOR_st { size_t Width, Height, Depth; int Format; unsigned int NumChannels, Flags; } CUDA_ARRAY3D_DESCRIPTOR;
 #include <libavutil/hwcontext_cuda.h>
 
 namespace merutilm::rff2 {

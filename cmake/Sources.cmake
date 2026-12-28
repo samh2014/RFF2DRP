@@ -49,6 +49,7 @@ add_executable(
         ${CMAKE_SOURCE_DIR}/src/rff2/io/KFRColorLoader.cpp
         ${CMAKE_SOURCE_DIR}/src/rff2/vulkan/GPCIterationPalette.cpp
         ${CMAKE_SOURCE_DIR}/src/rff2/app/RFF2.cpp
+        ${CMAKE_SOURCE_DIR}/src/rff2/app/DiscordRPC.cpp
         ${CMAKE_SOURCE_DIR}/src/rff2/vulkan/GPCStripe.cpp
         ${CMAKE_SOURCE_DIR}/src/rff2/vulkan/GPCFractalSurface.cpp
         ${CMAKE_SOURCE_DIR}/src/rff2/vulkan/GPCColor.cpp

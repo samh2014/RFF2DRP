@@ -12,6 +12,7 @@
 
 #include "ComputeShaderRenderManager.hpp"
 #include "CursorManager.hpp"
+#include "DiscordRPC.hpp"
 #include "RFF2Renderer.hpp"
 #include "UpdateRequests.hpp"
 #include "VideoKeyframeProgressInfo.hpp"
@@ -56,6 +57,9 @@ namespace merutilm::rff2 {
         VideoKeyframeProgressInfo videoKeyframeProgressInfo = {};
         VideoProgressInfo videoProgressInfo = {};
         BackgroundThreads backgroundThreads = BackgroundThreads();
+        DiscordRPC discordRPC = {};
+        std::string rpcZoomStatus = "Zoom : 1.000000E2";
+        std::string rpcRenderStatus = "Exploring Mandelbrot";
 
     public:
         explicit RFF2(vkh::ApplicationCreateInfo info, vkh::WindowInitializerSettings wic) :
@@ -183,6 +187,8 @@ namespace merutilm::rff2 {
 
 
         void setStatusMessage(const int index, std::string &&message) {
+            if (index == Constants::Status::ZOOM_STATUS) rpcZoomStatus = message;
+            else if (index == Constants::Status::RENDER_STATUS) rpcRenderStatus = message;
             bottomPanel.setStatusMessage(index, std::move(message));
         }
 

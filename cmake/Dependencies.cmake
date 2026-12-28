@@ -35,13 +35,13 @@ if (WIN32)
     target_link_libraries(
             RFF PRIVATE
             # GMP Linker
-            ${CLANG64_LIBS}/libgmp.a
+            ${CLANG64_LIBS}/libgmp.dll.a
             # OpenCV Linkers
-            ${CLANG64_LIBS}/libopencv_core4110.dll.a
-            ${CLANG64_LIBS}/libopencv_imgcodecs4110.dll.a
-            ${CLANG64_LIBS}/libopencv_imgproc4110.dll.a
-            ${CLANG64_LIBS}/libopencv_videoio4110.dll.a
-            ${CLANG64_LIBS}/libopencv_highgui4110.dll.a
+            ${CLANG64_LIBS}/libopencv_core.dll.a
+            ${CLANG64_LIBS}/libopencv_imgcodecs.dll.a
+            ${CLANG64_LIBS}/libopencv_imgproc.dll.a
+            ${CLANG64_LIBS}/libopencv_videoio.dll.a
+            ${CLANG64_LIBS}/libopencv_highgui.dll.a
     )
 
     # FFmpeg for Windows, which contains bin, include and lib
@@ -60,8 +60,8 @@ if (WIN32)
     target_include_directories(RFF PRIVATE
             # clang include dirs
             ${CLANG64_DIRS}/include
-            # opencv4 include dirs
-            ${CLANG64_DIRS}/include/opencv4
+            # opencv5 include dirs
+            ${CLANG64_DIRS}/include/opencv5
     )
 elseif (APPLE)
     target_link_libraries(RFF PRIVATE "-framework Cocoa")
@@ -108,7 +108,7 @@ elseif (UNIX)
             ${OpenCV_LIBS}
     )
     target_include_directories(RFF PRIVATE
-            # opencv4 include dirs
+            # opencv5 include dirs
             ${OpenCV_INCLUDE_DIRS}
             # gtk
             ${GTK3_INCLUDE_DIRS}
