@@ -8,6 +8,8 @@
 #include "ImGuiUtils.hpp"
 #include "SettingsPanel.hpp"
 #include "imgui.h"
+#include "../IOUtilities.h"
+#include <opencv2/opencv.hpp>
 
 #include "../../io/KFRColorLoader.hpp"
 #include "../../preset/shader/bloom/ShdBloomPresets.hpp"
@@ -848,6 +850,57 @@ namespace merutilm::rff2 {
     }
 
     bool FnShader::paletteLevelPreset(SettingsPanel &panel, ShdPaletteSettings &palette, const size_t level) {
+        bool imageChanged = false;
+        if (!panel.isSearching()) {
+            static int imgW = 256;
+            static int imgH = 256;
+            ImGui::SeparatorText("Auto Legendary Palette");
+            panel.inputInt("Image Width", &imgW);
+            panel.inputInt("Image Height", &imgH);
+            imgW = std::clamp(imgW, 1, 4096);
+            imgH = std::clamp(imgH, 1, 4096);
+            if (panel.button("Import Image Palette", ImVec2(-FLT_MIN, 0))) {
+                const auto imgPath = IOUtilities::ioFileDialog("Image Files", IOUtilities::OPEN_FILE, "png,jpg,jpeg,webp,bmp");
+                if (imgPath != nullptr) {
+                    cv::Mat raw = cv::imread(imgPath->string(), cv::IMREAD_UNCHANGED);
+                    if (raw.empty()) {
+                        vkh::logger::log_err("Failed to load image for palette: {}", imgPath->string());
+                    } else {
+                        cv::Mat bgra;
+                        if (raw.channels() == 1) {
+                            cv::cvtColor(raw, bgra, cv::COLOR_GRAY2BGRA);
+                        } else if (raw.channels() == 3) {
+                            cv::cvtColor(raw, bgra, cv::COLOR_BGR2BGRA);
+                        } else {
+                            bgra = raw;
+                        }
+                        const int interp = (bgra.cols > imgW || bgra.rows > imgH) ? cv::INTER_AREA : cv::INTER_LINEAR;
+                        cv::Mat resized;
+                        cv::resize(bgra, resized, cv::Size(imgW, imgH), 0.0, 0.0, interp);
+
+                        const size_t total = static_cast<size_t>(imgW) * static_cast<size_t>(imgH);
+                        if (palette.colors.size() - palette.getLevelColorCount(level) + total > Constants::Fractal::MAX_PALETTE_LEN) {
+                            vkh::logger::log_err("Image palette too large ({} pixels > 1,000,000 limit)", total);
+                        } else {
+                            std::vector<glm::vec4> colors;
+                            colors.reserve(total);
+                            for (int y = 0; y < resized.rows; ++y) {
+                                const auto *row = resized.ptr<cv::Vec4b>(y);
+                                for (int x = 0; x < resized.cols; ++x) {
+                                    const cv::Vec4b &px = row[x];
+                                    colors.emplace_back(px[2] / 255.0f, px[1] / 255.0f, px[0] / 255.0f, px[3] / 255.0f);
+                                }
+                            }
+                            palette.setLevelColors(level, colors);
+                            imageChanged = true;
+                        }
+                    }
+                }
+            }
+            panel.help("Resizes any image to Width x Height, bakes every pixel into this palette level, and sets Period = Width * Height.");
+            ImGui::Spacing();
+        }
+
         if (panel.button("Load Preset..."))
             ImGui::OpenPopup("##levelPreset");
         panel.help("Replaces the colors of this level with the lowest level of the preset.\n"
@@ -874,7 +927,7 @@ namespace merutilm::rff2 {
             changed = true;
         });
         ImGui::EndPopup();
-        return changed;
+        return changed || imageChanged;
     }
 
     bool FnShader::paletteGradient(SettingsPanel &panel, ShdPaletteSettings &palette, const size_t level) {

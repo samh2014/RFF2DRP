@@ -12,7 +12,7 @@ namespace merutilm::rff2 {
     FrtMPASettings ClcApproxPresets::UltraFast::genMPA() const {
         return FrtMPASettings{.minSkipReference = 4,
                               .maxMultiplierBetweenLevel = 2,
-                              .epsilonPower = -3.15f};
+                              .epsilonPower = -5.0f};
     }
 
     std::string ClcApproxPresets::Fast::getName() const { return "Fast"; }

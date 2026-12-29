@@ -5,6 +5,8 @@
 
 #include "FnVideo.hpp"
 
+#include <cstdlib>
+#include <filesystem>
 #include <future>
 
 #include "../../constants/Constants.hpp"
@@ -217,6 +219,28 @@ namespace merutilm::rff2 {
         }
     }
     void FnVideo::exportZoomingVideo(RFF2 &app, SettingsPanel &panel) {
+        static std::filesystem::path audioTrackPath;
+        if (!panel.isSearching()) {
+            ImGui::SeparatorText("Audio Muxing (Optional)");
+            const std::string audioLabel = audioTrackPath.empty() ? "None (Silent Video)" : audioTrackPath.filename().string();
+            panel.text("Track: %s", audioLabel.c_str());
+            const float halfW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.0f;
+            if (panel.button("Select Audio...", ImVec2(halfW, 0))) {
+                const auto picked = IOUtilities::ioFileDialog("Audio Files", IOUtilities::OPEN_FILE, "mp3,wav,ogg,flac,m4a,aac");
+                if (picked != nullptr) {
+                    audioTrackPath = *picked;
+                }
+            }
+            ImGui::SameLine();
+            ImGui::BeginDisabled(audioTrackPath.empty());
+            if (panel.button("Clear Audio", ImVec2(-FLT_MIN, 0))) {
+                audioTrackPath.clear();
+            }
+            ImGui::EndDisabled();
+            panel.help("Automatically muxes the selected audio track into the exported MP4 (-shortest) once rendering finishes.");
+            ImGui::Spacing();
+        }
+
         if (panel.button("Export Zooming Video", ImVec2(-FLT_MIN, 0), true)) {
             auto openPtr = IOUtilities::ioDirectoryDialog();
 
@@ -229,12 +253,31 @@ namespace merutilm::rff2 {
                 return;
             }
 
+            const std::filesystem::path chosenAudio = audioTrackPath;
             app.getBackgroundThreads().createThread([&app, settingsClone = app.getSettings(),
                                                      openPtr = std::move(openPtr),
-                                                     savePtr = std::move(savePtr)](const BackgroundThread &) {
+                                                     savePtr = std::move(savePtr),
+                                                     chosenAudio](const BackgroundThread &) {
                 const auto &open = *openPtr;
                 const auto &save = *savePtr;
                 VideoWindow::createVideo(app, open, save, settingsClone);
+
+                if (!chosenAudio.empty() && std::filesystem::exists(save) && std::filesystem::exists(chosenAudio)) {
+                    std::filesystem::path tempOut = save;
+                    tempOut.replace_extension(".muxed.mp4");
+                    const std::string cmd = std::format(
+                            "ffmpeg -y -loglevel error -i \"{}\" -i \"{}\" -c:v copy -c:a aac -b:a 192k -shortest \"{}\"",
+                            save.string(), chosenAudio.string(), tempOut.string());
+                    vkh::logger::log("Muxing audio track into exported video...");
+                    if (std::system(cmd.c_str()) == 0 && std::filesystem::exists(tempOut)) {
+                        std::error_code ec;
+                        std::filesystem::remove(save, ec);
+                        std::filesystem::rename(tempOut, save, ec);
+                        vkh::logger::log("Audio muxing complete: {}", save.string());
+                    } else {
+                        vkh::logger::log_err("Audio muxing failed; kept silent video at {}", save.string());
+                    }
+                }
             });
         }
 
