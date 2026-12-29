@@ -73,6 +73,10 @@ namespace merutilm::rff2 {
         }
         if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_B, ImGuiInputFlags_RouteGlobal))
             toggle();
+        if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal))
+            app.undoExploration();
+        if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_RouteGlobal))
+            app.redoExploration();
 
         const ImVec2 display = ImGui::GetIO().DisplaySize;
         const float maxHeight = display.y - BottomPanel::getHeight();

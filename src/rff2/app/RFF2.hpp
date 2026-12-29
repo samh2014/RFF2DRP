@@ -6,6 +6,8 @@
 #pragma once
 
 #include <atomic>
+#include <deque>
+#include <mutex>
 
 #include <vulkan-helper/Application.hpp>
 #include <vulkan-helper/engine/executor/ScopedCommandBufferExecutor.hpp>
@@ -61,6 +63,14 @@ namespace merutilm::rff2 {
         std::string rpcZoomStatus = "Zoom : 1.000000E2";
         std::string rpcRenderStatus = "Exploring Mandelbrot";
 
+        struct ExplorationHistoryEntry {
+            FractalSettings fractal;
+            RFFDynamicMapBinary map;
+        };
+        mutable std::mutex historyMutex;
+        std::deque<ExplorationHistoryEntry> explorationHistory;
+        size_t historyIndex = 0;
+
     public:
         explicit RFF2(vkh::ApplicationCreateInfo info, vkh::WindowInitializerSettings wic) :
             Application(std::move(info), std::move(wic)) {}
@@ -76,6 +86,77 @@ namespace merutilm::rff2 {
         RFF2 &operator=(RFF2 &&) = delete;
 
         void updateMouseInteraction();
+
+        DiscordRPC &getDiscordRPC() { return discordRPC; }
+
+        void pushExplorationHistory() {
+            const auto data = getCurrentRenderData();
+            if (!data || !renderer || !renderer->pixelIterationBuffer)
+                return;
+            std::scoped_lock lock(historyMutex);
+            if (historyIndex + 1 < explorationHistory.size()) {
+                explorationHistory.erase(explorationHistory.begin() + static_cast<std::ptrdiff_t>(historyIndex + 1),
+                                         explorationHistory.end());
+            }
+            explorationHistory.push_back(ExplorationHistoryEntry{settings.fractal, generateMap(*data)});
+            if (explorationHistory.size() > 12) {
+                explorationHistory.pop_front();
+            }
+            historyIndex = explorationHistory.size() - 1;
+        }
+
+        [[nodiscard]] bool canUndoExploration() const {
+            std::scoped_lock lock(historyMutex);
+            return historyIndex > 0 && historyIndex < explorationHistory.size();
+        }
+
+        [[nodiscard]] bool canRedoExploration() const {
+            std::scoped_lock lock(historyMutex);
+            return historyIndex + 1 < explorationHistory.size();
+        }
+
+        void restoreExplorationEntry(const ExplorationHistoryEntry &entry, size_t idx, size_t total) {
+            state.cancel();
+            while (requests.recomputeRequestedState.load() == ComputeState::RUNNING) {
+                std::this_thread::yield();
+            }
+            zoomAnimationInfo.reset();
+            settings.fractal = entry.fractal;
+            overwriteMatrixFromMap(entry.map);
+            recomputeFirstRefresh = true;
+            updateFractalFrame = true;
+            setStatusMessage(Constants::Status::ZOOM_STATUS,
+                             std::format("Zoom : {}", Utilities::logToString(settings.fractal.general.logZoom)));
+            setStatusMessage(Constants::Status::RENDER_STATUS,
+                             std::format("History ({}/{})", idx + 1, total));
+        }
+
+        void undoExploration() {
+            std::scoped_lock lock(historyMutex);
+            if (historyIndex == 0 || historyIndex >= explorationHistory.size())
+                return;
+            --historyIndex;
+            restoreExplorationEntry(explorationHistory[historyIndex], historyIndex, explorationHistory.size());
+        }
+
+        void redoExploration() {
+            std::scoped_lock lock(historyMutex);
+            if (historyIndex + 1 >= explorationHistory.size())
+                return;
+            ++historyIndex;
+            restoreExplorationEntry(explorationHistory[historyIndex], historyIndex, explorationHistory.size());
+        }
+
+        void copyCoordinatesToClipboard() const {
+            const auto &frt = settings.fractal;
+            const std::string text = std::format(
+                    "```\nRe = {}\nIm = {}\nZoom = {}\n{}\n```",
+                    frt.reference.center.real.to_string(),
+                    frt.reference.center.imag.to_string(),
+                    Utilities::logToString(frt.general.logZoom),
+                    rpcRenderStatus);
+            ImGui::SetClipboardText(text.c_str());
+        }
 
         void update();
 

@@ -239,7 +239,16 @@ namespace merutilm::rff2 {
         if (createImage)
             resolveCreateImageRequest();
 
-        discordRPC.update(rpcZoomStatus, rpcRenderStatus);
+        std::string activeState = rpcRenderStatus;
+        if (videoKeyframeProgressInfo.keyframeGenerating.load()) {
+            activeState = "Rendering Video Keyframes...";
+        } else {
+            std::scoped_lock lock(videoProgressInfo.mutex);
+            if (!videoProgressInfo.remainedTimeStr.empty() && videoProgressInfo.ratio > 0.0 && videoProgressInfo.ratio < 1.0) {
+                activeState = std::format("Video: {}", videoProgressInfo.remainedTimeStr);
+            }
+        }
+        discordRPC.update(rpcZoomStatus, activeState);
     }
 
 
@@ -1184,8 +1193,8 @@ namespace merutilm::rff2 {
     }
 
     void RFF2::afterComputeFinally(const bool success) {
-        if (!success) {
-            // vkh::logger::log("Recompute cancelled.");
+        if (success) {
+            pushExplorationHistory();
         }
         auto expected = ComputeState::RUNNING;
         requests.recomputeRequestedState.compare_exchange_strong(expected, success ? ComputeState::IDLE

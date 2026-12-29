@@ -13,6 +13,7 @@ namespace merutilm::rff2 {
 #else
         int sockFd = -1;
 #endif
+        bool enabled = true;
         bool connected = false;
         int64_t startTimestamp = 0;
         std::chrono::steady_clock::time_point lastUpdate{};
@@ -29,6 +30,8 @@ namespace merutilm::rff2 {
         ~DiscordRPC() { shutdown(); }
 
         void init();
+        void setEnabled(bool enable);
+        bool *enabledPtr() { return &enabled; }
         void update(const std::string &details, const std::string &state);
         void shutdown();
     };

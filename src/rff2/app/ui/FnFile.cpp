@@ -128,5 +128,16 @@ namespace merutilm::rff2 {
         saveImage(app, panel, -FLT_MIN);
         autoSaveBackup(app, panel);
         panel.endCard();
+
+        panel.beginCard("Discord Rich Presence");
+        bool rpcEnabled = *app.getDiscordRPC().enabledPtr();
+        if (panel.checkbox("Enable Rich Presence", &rpcEnabled)) {
+            app.getDiscordRPC().setEnabled(rpcEnabled);
+        }
+        panel.help("Broadcasts live Zoom, Period, and Video Render progress to Discord");
+        if (panel.button("Copy Coordinates", ImVec2(-FLT_MIN, 0))) {
+            app.copyCoordinatesToClipboard();
+        }
+        panel.endCard();
     }
 } // namespace merutilm::rff2

@@ -168,10 +168,16 @@ namespace merutilm::rff2 {
             panel.checkbox("Burst-locate", &settings.explore.locator.burst);
             panel.help("It significantly increases locate speed at the expense of stability.");
 
+            static float relativeFold = 1.0f;
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::SliderFloat("##RelativeFold", &relativeFold, 0.10f, 1.00f, "Relative Fold: %.2f");
+            panel.help("0.50 lands directly on the newest Julia morph; 1.00 jumps all the way to the minibrot.");
+
             if (panel.button("Locate Minibrot", ImVec2(-FLT_MIN, 0), true)) {
 
+                const float fold = relativeFold;
                 app.getState().cancel();
-                app.getState().createThread([&app, &settings, s = settings] {
+                app.getState().createThread([&app, &settings, s = settings, fold] {
                     const double startTime = app.rootWindowContext->getWindow()->getTime();
 
                     MB2LocateResult locateResult;
@@ -186,7 +192,7 @@ namespace merutilm::rff2 {
                     }
 
                     settings.fractal.reference.center = locateResult.center;
-                    settings.fractal.general.logZoom = locateResult.logZoom;
+                    settings.fractal.general.logZoom = std::lerp(s.fractal.general.logZoom, locateResult.logZoom, static_cast<double>(fold));
                     app.getRequests().requestRecompute();
                 });
             }
@@ -204,6 +210,19 @@ namespace merutilm::rff2 {
         moveToCenter(app, panel);
         goToOriginalReference(app, panel);
         locateCenteredReference(app, panel);
+        if (!panel.isSearching())
+            ImGui::Spacing();
+        const float halfW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2;
+        ImGui::BeginDisabled(!app.canUndoExploration());
+        if (panel.button("Undo (Ctrl+Z)", ImVec2(halfW, 0)))
+            app.undoExploration();
+        ImGui::EndDisabled();
+        if (!panel.isSearching())
+            ImGui::SameLine();
+        ImGui::BeginDisabled(!app.canRedoExploration());
+        if (panel.button("Redo (Ctrl+Y)", ImVec2(-FLT_MIN, 0)))
+            app.redoExploration();
+        ImGui::EndDisabled();
         panel.endCard();
     }
 } // namespace merutilm::rff2

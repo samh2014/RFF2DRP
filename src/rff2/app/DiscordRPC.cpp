@@ -105,7 +105,16 @@ namespace merutilm::rff2 {
         connected = true;
     }
 
+    void DiscordRPC::setEnabled(const bool enable) {
+        enabled = enable;
+        if (!enabled && connected) shutdown();
+    }
+
     void DiscordRPC::update(const std::string &details, const std::string &state) {
+        if (!enabled) {
+            if (connected) shutdown();
+            return;
+        }
         const auto now = std::chrono::steady_clock::now();
         if (now - lastUpdate < std::chrono::seconds(2)) return;
         lastUpdate = now;

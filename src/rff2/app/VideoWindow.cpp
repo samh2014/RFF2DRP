@@ -189,17 +189,18 @@ namespace merutilm::rff2 {
         const int off = std::max(1, loc / 15);
         const int tkn = std::max(1, off / 2);
 
+        const float fontScale = size * 0.55f;
         const std::string zoomStr = std::format("Zoom : {}", Utilities::logToString(logZoom));
         int baseline = 0;
-        const cv::Size textSize = cv::getTextSize(zoomStr, cv::FONT_HERSHEY_PLAIN, size, tkn, &baseline);
-        const int margin = off + tkn;
+        const cv::Size textSize = cv::getTextSize(zoomStr, cv::FONT_HERSHEY_DUPLEX, fontScale, tkn, &baseline);
+        const int margin = off + tkn * 2;
         const cv::Size maskSize(xg + textSize.width + margin, loc + yg + baseline + margin);
 
         cv::Mat shadow = cv::Mat::zeros(maskSize, CV_8UC1);
         cv::Mat text = cv::Mat::zeros(maskSize, CV_8UC1);
-        cv::putText(shadow, zoomStr, cv::Point(xg + off, loc + yg + off), cv::FONT_HERSHEY_PLAIN, size,
-                    cv::Scalar(255));
-        cv::putText(text, zoomStr, cv::Point(xg, loc + yg), cv::FONT_HERSHEY_PLAIN, size, cv::Scalar(255), tkn,
+        cv::putText(shadow, zoomStr, cv::Point(xg + off, loc + yg + off), cv::FONT_HERSHEY_DUPLEX, fontScale,
+                    cv::Scalar(255), tkn + 1, cv::LINE_AA);
+        cv::putText(text, zoomStr, cv::Point(xg, loc + yg), cv::FONT_HERSHEY_DUPLEX, fontScale, cv::Scalar(255), tkn,
                     cv::LINE_AA);
 
         const cv::Mat empty = cv::Mat::zeros(maskSize, CV_8UC1);
