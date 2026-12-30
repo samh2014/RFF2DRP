@@ -776,7 +776,7 @@ namespace merutilm::rff2 {
                                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
                                      ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs)) {
                 ImGui::TextColored(ImVec4(0.42f, 0.78f, 1.0f, 1.0f),
-                                   "Show Inflection ON (GPU 144 FPS)  |  Locked: %zu/10  |  Click: Lock Point  |  Backspace: Undo  |  Ctrl+Shift+H: Toggle",
+                                   "Show Inflection ON  |  Locked: %zu/10  |  Click: Lock Point  |  Backspace: Undo  |  Ctrl+Shift+H: Toggle",
                                    inflectionPointsUV.size());
             }
             ImGui::End();
