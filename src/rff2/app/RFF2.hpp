@@ -147,6 +147,11 @@ namespace merutilm::rff2 {
             restoreExplorationEntry(explorationHistory[historyIndex], historyIndex, explorationHistory.size());
         }
 
+        bool showInflection = false;
+        int inflectionDownX = 0;
+        int inflectionDownY = 0;
+        std::vector<glm::vec2> inflectionPointsUV;
+
         void copyCoordinatesToClipboard() const {
             const auto &frt = settings.fractal;
             const std::string text = std::format(

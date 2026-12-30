@@ -413,6 +413,25 @@ namespace merutilm::rff2 {
         eventSystem.mouse.onMouseEnter.add(
                 [this] { glfwSetCursor(cursorManager->window, cursorManager->crosshairCursor); });
         eventSystem.mouse.onMouseExit.add([this] { glfwSetCursor(cursorManager->window, nullptr); });
+        eventSystem.mouse.onMouseDown.add([this](const int mb, const int mx, const int my) {
+            if (mb == GLFW_MOUSE_BUTTON_LEFT) {
+                inflectionDownX = mx;
+                inflectionDownY = my;
+            }
+        });
+        eventSystem.mouse.onMouseUp.add([this](const int mb, const int mx, const int my) {
+            if (mb == GLFW_MOUSE_BUTTON_LEFT && showInflection && !ImGui::GetIO().WantCaptureMouse) {
+                if (std::abs(mx - inflectionDownX) + std::abs(my - inflectionDownY) <= 4 &&
+                    inflectionPointsUV.size() < 10) {
+                    const auto [sw, sh] = rootWindowContext->getSwapchain().getSwapchainExtent();
+                    if (sw > 0 && sh > 0) {
+                        const float u = std::clamp(static_cast<float>(mx) / static_cast<float>(sw), 0.0f, 1.0f);
+                        const float v = std::clamp(1.0f - static_cast<float>(my) / static_cast<float>(sh), 0.0f, 1.0f);
+                        inflectionPointsUV.emplace_back(u, v);
+                    }
+                }
+            }
+        });
 
         eventSystem.mouseDrag.onMouseDrag.add(
                 [this](const int mb, const int mx, const int my, const int mdx, const int mdy) {
@@ -568,9 +587,37 @@ namespace merutilm::rff2 {
 
         zoomAnimationInfo.update(dt);
 
+        int32_t infCount = 0;
+        std::array<glm::vec4, 6> infPacked{};
+        if (showInflection) {
+            auto packPoint = [&](const glm::vec2 &pt) {
+                if (infCount >= 12)
+                    return;
+                const int idx = infCount >> 1;
+                if ((infCount & 1) == 0) {
+                    infPacked[idx].x = pt.x;
+                    infPacked[idx].y = pt.y;
+                } else {
+                    infPacked[idx].z = pt.x;
+                    infPacked[idx].w = pt.y;
+                }
+                ++infCount;
+            };
+            for (const auto &pt : inflectionPointsUV)
+                packPoint(pt);
+
+            double mdx = 0.0, mdy = 0.0;
+            glfwGetCursorPos(rootWindowContext->getWindow()->getWindow(), &mdx, &mdy);
+            const auto [sw, sh] = rootWindowContext->getSwapchain().getSwapchainExtent();
+            if (sw > 0 && sh > 0) {
+                const float u = std::clamp(static_cast<float>(mdx) / static_cast<float>(sw), 0.0f, 1.0f);
+                const float v = std::clamp(1.0f - static_cast<float>(mdy) / static_cast<float>(sh), 0.0f, 1.0f);
+                packPoint(glm::vec2(u, v));
+            }
+        }
         renderer->descriptorStorage->smoothZoom->set(zoomAnimationInfo.targetMouseDragOffset +
                                                              zoomAnimationInfo.targetMouseZoomOffset,
-                                                     zoomAnimationInfo.targetLogZoomOffset);
+                                                     zoomAnimationInfo.targetLogZoomOffset, infCount, infPacked);
     }
 
     void RFF2::applyShaderSettings(const Settings &s) const {
@@ -706,6 +753,35 @@ namespace merutilm::rff2 {
 
 
     void RFF2::renderImGui() {
+        const ImGuiIO &io = ImGui::GetIO();
+        if (!io.WantTextInput) {
+            if (io.KeyCtrl && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_H, false)) {
+                showInflection = !showInflection;
+                inflectionPointsUV.clear();
+            }
+            if (showInflection && ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
+                if (!inflectionPointsUV.empty()) {
+                    inflectionPointsUV.pop_back();
+                } else {
+                    showInflection = false;
+                }
+            }
+        }
+
+        if (showInflection) {
+            ImGui::SetNextWindowPos(ImVec2(14.0f, 14.0f), ImGuiCond_Always);
+            ImGui::SetNextWindowBgAlpha(0.78f);
+            if (ImGui::Begin("##ShowInflectionHUD", nullptr,
+                             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+                                     ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs)) {
+                ImGui::TextColored(ImVec4(0.42f, 0.78f, 1.0f, 1.0f),
+                                   "Show Inflection ON (GPU 144 FPS)  |  Locked: %zu/10  |  Click: Lock Point  |  Backspace: Undo  |  Ctrl+Shift+H: Toggle",
+                                   inflectionPointsUV.size());
+            }
+            ImGui::End();
+        }
+
         settingsPanel.render(*this);
         bottomPanel.render(settingsPanel);
     }

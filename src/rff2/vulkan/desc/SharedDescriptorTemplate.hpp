@@ -511,6 +511,16 @@ namespace merutilm::rff2::SharedDescriptorTemplate {
         static constexpr uint32_t BINDING_SMOOTH_ZOOM_UBO = 0;
         static constexpr uint32_t TARGET_SMOOTH_ZOOM_POSITION_DELTA = 0;
         static constexpr uint32_t TARGET_SMOOTH_ZOOM_LOG_ZOOM_DELTA = 1;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_COUNT = 2;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_PAD0 = 3;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_PAD1 = 4;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_PAD2 = 5;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_0 = 6;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_1 = 7;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_2 = 8;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_3 = 9;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_4 = 10;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_5 = 11;
 
         void configure(vkh::Core &core, vkh::SharedResource &sharedResource,
                        std::vector<vkh::DescriptorManager> &managers) override {
@@ -518,6 +528,16 @@ namespace merutilm::rff2::SharedDescriptorTemplate {
             vkh::HostDataObjectManager hdm;
             hdm.reserve<glm::vec2>(TARGET_SMOOTH_ZOOM_POSITION_DELTA);
             hdm.reserve<double>(TARGET_SMOOTH_ZOOM_LOG_ZOOM_DELTA);
+            hdm.reserve<int32_t>(TARGET_SMOOTH_ZOOM_INFLECTION_COUNT);
+            hdm.reserve<int32_t>(TARGET_SMOOTH_ZOOM_PAD0);
+            hdm.reserve<int32_t>(TARGET_SMOOTH_ZOOM_PAD1);
+            hdm.reserve<int32_t>(TARGET_SMOOTH_ZOOM_PAD2);
+            hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_0);
+            hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_1);
+            hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_2);
+            hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_3);
+            hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_4);
+            hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_5);
             auto uniform =
                     std::make_unique<vkh::Uniform>(core, std::move(hdm), vkh::BufferLocalization::BIDIRECTIONAL, false);
             descManager.appendUBO(BINDING_SMOOTH_ZOOM_UBO, STAGE, std::move(uniform));

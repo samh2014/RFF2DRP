@@ -33,8 +33,21 @@ void main() {
 
     coord = (coord - 0.5f) / zoom_delta - smooth_zoom_settings.pos_delta + 0.5f;
 
+    if (smooth_zoom_settings.inflection_count > 0) {
+        vec2 aspect = vec2(float(iteration_info_settings.extent.x), float(iteration_info_settings.extent.y));
+        float diag = length(aspect * 0.5f);
+        for (int i = 0; i < smooth_zoom_settings.inflection_count; ++i) {
+            vec4 pair = smooth_zoom_settings.inflection_points[i >> 1];
+            vec2 rawP = ((i & 1) == 0) ? pair.xy : pair.zw;
+            vec2 p0 = vec2(rawP.x, 1.0f - rawP.y);
+            vec2 z = (coord - p0) * aspect / diag;
+            z = vec2(z.x * z.x - z.y * z.y, 2.0f * z.x * z.y);
+            coord = p0 + (z * diag) / aspect;
+        }
+    }
+
     // the previous image is shown until the pixel is computed
-    if (is_computed(get_log_iteration(ivec2(floor(coord * iteration_info_settings.extent))))) {
+    if (smooth_zoom_settings.inflection_count > 0 || is_computed(get_log_iteration(ivec2(floor(coord * iteration_info_settings.extent))))) {
         color = texture(canvas, coord);
     } else {
         color = texture(snapshot, coord);

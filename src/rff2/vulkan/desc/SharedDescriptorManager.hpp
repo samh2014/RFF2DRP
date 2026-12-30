@@ -660,15 +660,27 @@ namespace merutilm::rff2::SharedDescriptorManager {
     struct DescManagerSmoothZoom : vkh::DescriptorTemplateManager {
         using DescriptorTemplateManager::DescriptorTemplateManager;
 
-        void reset() const { set(glm::vec2(0.0f, 0.0f), 0.0f); }
+        void reset() const {
+            const std::array<glm::vec4, 6> emptyPts{};
+            set(glm::vec2(0.0f, 0.0f), 0.0f, 0, emptyPts);
+        }
 
-        void set(const glm::vec2 &positionDelta, const double logZoomDelta) const {
+        void set(const glm::vec2 &positionDelta, const double logZoomDelta,
+                 const int32_t inflectionCount = 0,
+                 const std::array<glm::vec4, 6> &inflectionPoints = {}) const {
 
             using namespace SharedDescriptorTemplate;
             auto &smoothZoomUBO = desc.get<vkh::Uniform>(0, DescSmoothZoom::BINDING_SMOOTH_ZOOM_UBO);
             vkh::HostDataObject &smoothZoomUBOHost = smoothZoomUBO.getHostObject();
             smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_POSITION_DELTA, positionDelta);
             smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_LOG_ZOOM_DELTA, logZoomDelta);
+            smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_COUNT, inflectionCount);
+            smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_0, inflectionPoints[0]);
+            smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_1, inflectionPoints[1]);
+            smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_2, inflectionPoints[2]);
+            smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_3, inflectionPoints[3]);
+            smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_4, inflectionPoints[4]);
+            smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_5, inflectionPoints[5]);
             smoothZoomUBO.update();
         }
     };
