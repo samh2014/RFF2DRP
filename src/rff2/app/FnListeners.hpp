@@ -7,19 +7,26 @@
 #include "../calc/iteration_types.hpp"
 #include <type_traits>
 
-namespace merutilm::rff2::FnListeners {
+namespace merutilm::rff2 {
 
+    struct MB2RenderDataBase;
 
-    using FnRefCalcW = std::function<void(dex)>;
-    template<typename F>
-    concept FnRefCalc = std::is_convertible_v<F, FnRefCalcW>;
+    namespace FnListeners {
 
-    using FnCreatingTableW = std::function<void(float)>;
-    template<typename F>
-    concept FnCreatingTable = std::is_convertible_v<F, FnCreatingTableW>;
+        using FnRefCalcW = std::function<void(dex)>;
+        template<typename F>
+        concept FnRefCalc = std::is_convertible_v<F, FnRefCalcW>;
 
-    using FnLocatingMB2W = std::function<void(float)>;
-    template<typename F>
-    concept FnLocatingMB2 = std::is_convertible_v<F, FnLocatingMB2W>;
+        using FnCreatingTableW = std::function<void(float)>;
+        template<typename F>
+        concept FnCreatingTable = std::is_convertible_v<F, FnCreatingTableW>;
 
-} // namespace merutilm::rff2::FnListeners
+        using FnLocatingMB2W = std::function<void(float)>;
+        template<typename F>
+        concept FnLocatingMB2 = std::is_convertible_v<F, FnLocatingMB2W>;
+
+        using FnPublishRenderDataW = std::function<void(std::shared_ptr<MB2RenderDataBase>)>;
+        template<typename F>
+        concept FnPublishRenderData = std::is_convertible_v<F, FnPublishRenderDataW>;
+    } // namespace merutilm::rff2::FnListeners
+}

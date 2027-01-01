@@ -8,13 +8,14 @@
 #include <string>
 
 #include "ComputeState.hpp"
+#include "RFF2.hpp"
 #include "RecomputeMode.hpp"
 
 namespace merutilm::rff2 {
     struct UpdateRequests {
         std::atomic<bool> defaultSettingsRequested = false;
 
-        mutable std::mutex recomputeMutex; // it also protects the current render data of RFF2
+        std::mutex recomputeMutex; // it also protects the current render data of RFF2
         std::atomic<ComputeState> recomputeRequestedState = ComputeState::IDLE;
         std::atomic<RecomputeMode> recomputeMode = RecomputeMode::ALL;
         std::atomic<uint64_t> recomputeRequestCount = 0; // the number of requests, to find the request of the others
@@ -28,6 +29,9 @@ namespace merutilm::rff2 {
         std::mutex createImageMutex;
         std::atomic<bool> createImageRequested = false;
         std::string createImageRequestedFilename;
+
+        std::mutex exportedAutoManagedSettingsMutex;
+        std::atomic<std::shared_ptr<Settings>> exportedAutoManagedSettings = nullptr;
 
         void requestDefaultSettings() {
             defaultSettingsRequested = true;
@@ -55,6 +59,11 @@ namespace merutilm::rff2 {
             std::scoped_lock lock(createImageMutex);
             createImageRequestedFilename = filename;
             createImageRequested = true;
+        }
+
+        void requestAutoManagedSettings(const Settings & settings) {
+            std::scoped_lock lock(exportedAutoManagedSettingsMutex);
+            exportedAutoManagedSettings = std::make_shared<Settings>(settings);
         }
     };
 }

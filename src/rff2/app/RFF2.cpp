@@ -111,6 +111,13 @@ namespace merutilm::rff2 {
             recomputeThreaded(recomputeMode);
             // it is threaded, do not notify
         }
+
+        if (std::shared_ptr<Settings> s; (s = requests.exportedAutoManagedSettings.load()) != nullptr) {
+            std::scoped_lock lock2(requests.exportedAutoManagedSettingsMutex);
+            applyExportedAutoManagedSettings(s);
+            requests.exportedAutoManagedSettings.exchange(nullptr);
+        }
+
     }
 
     void RFF2::resolveCreateImageRequest() {
@@ -124,31 +131,32 @@ namespace merutilm::rff2 {
     RFFResult RFF2::createAppropriateRenderData(const bool computeShader, const double logZoomTest,
                                                 const double startTime, const FractalSettings &frt, const dex dcMax,
                                                 const int64_t exp10, const size_t refInitialCapacity) {
-        const auto fnPublish = [this](std::shared_ptr<MB2RenderDataBase> data) {
-            setCurrentRenderData(std::move(data));
-        };
+        auto fnRefCalc = getFnRefCalc(startTime);
+        auto fnCreatingTable = getFnCreatingTable(startTime);
+        auto fnPublishRenderData = getFnPublishRenderData();
+
         if (computeShader) {
             if (logZoomTest <= Constants::Fractal::COMPUTESHADER_ZOOM_THRESHOLD) {
                 const RFFResult r = FloatMB2RenderData::createRenderData(
-                        state, frt, computeShader, *memoryPool, dcMax, exp10, refInitialCapacity,
-                        getFnRefCalc(startTime), getFnCreatingTable(startTime), fnPublish);
+                        state, frt, computeShader, *memoryPool, dcMax, exp10, refInitialCapacity, std::move(fnRefCalc),
+                        std::move(fnCreatingTable), std::move(fnPublishRenderData));
                 // the transform between the levels of HNRE can be larger than the zoom
                 if (r != RFFResults::SUCCESS || renderData->getReference()->hnreMaxLogTransform() <=
                                                         Constants::Fractal::COMPUTESHADER_ZOOM_THRESHOLD)
                     return r;
             }
             return FexMB2RenderData::createRenderData(state, frt, computeShader, *memoryPool, dcMax, exp10,
-                                                      refInitialCapacity, getFnRefCalc(startTime),
-                                                      getFnCreatingTable(startTime), fnPublish);
+                                                      refInitialCapacity, std::move(fnRefCalc),
+                                                      std::move(fnCreatingTable), std::move(fnPublishRenderData));
         } else {
             if (logZoomTest > Constants::Fractal::MULTITHREAD_ZOOM_THRESHOLD) {
                 return DexMB2RenderData::createRenderData(state, frt, computeShader, *memoryPool, dcMax, exp10,
-                                                          refInitialCapacity, getFnRefCalc(startTime),
-                                                          getFnCreatingTable(startTime), fnPublish);
+                                                          refInitialCapacity, std::move(fnRefCalc),
+                                                          std::move(fnCreatingTable), std::move(fnPublishRenderData));
             } else {
-                return DoubleMB2RenderData::createRenderData(state, frt, computeShader, *memoryPool, dcMax, exp10,
-                                                             refInitialCapacity, getFnRefCalc(startTime),
-                                                             getFnCreatingTable(startTime), fnPublish);
+                return DoubleMB2RenderData::createRenderData(
+                        state, frt, computeShader, *memoryPool, dcMax, exp10, refInitialCapacity, std::move(fnRefCalc),
+                        std::move(fnCreatingTable), std::move(fnPublishRenderData));
             }
         }
     }
@@ -316,7 +324,7 @@ namespace merutilm::rff2 {
                                                            .fixedPrecisionNeg = 1,
                                                    },
                                            .mpa = ClcApproxPresets::UltraFast().genMPA(),
-                                           .perturbation = {.logMaxIteration = 3,
+                                           .perturbation = {.logMaxIteration = Constants::Fractal::MIN_LOG_MAX_ITERATION,
                                                             .smoothIteration = true,
                                                             .autoMaxIteration = true,
                                                             .interiorDetectRadiusPower = 9,
@@ -329,8 +337,7 @@ namespace merutilm::rff2 {
                                                             Constants::Fractal::HNRE_INTERFERENCE_TOLERANCE_POWER}},
                 .render = {.display = RndDisplayPresets::High().genDisplay(),
                            .computeShader = RndComputePresets::None().genComputeShader()},
-                .shader = {.palette =
-                                   ShdLegacyPalettePresets(ShdLegacyPalettePresets::Type::LONG_STRATA).genPalette(),
+                .shader = {.palette = ShdLegacyPalettePresets(ShdLegacyPalettePresets::Type::LONG_STRATA).genPalette(),
                            .stripe = ShdStripePresets(ShdStripePresets::Type::DISABLED).genStripe(),
                            .surface = ShdSurfacePresets(ShdSurfacePresets::Type::DISABLED).genSurface(),
                            .color = ShdColorPresets(ShdColorPresets::Type::DISABLED).genColor(),
@@ -484,7 +491,8 @@ namespace merutilm::rff2 {
 
     void RFF2::zoom(const int16_t px, const int16_t py, const double logIncrement) {
 
-        settings.fractal.general.logZoom = std::clamp(settings.fractal.general.logZoom, Constants::Fractal::ZOOM_MIN, Constants::Fractal::ZOOM_MAX);
+        settings.fractal.general.logZoom = std::clamp(settings.fractal.general.logZoom, Constants::Fractal::ZOOM_MIN,
+                                                      Constants::Fractal::ZOOM_MAX);
         if (settings.fractal.hnre.lockLocationForHNRELoop) {
             // the center is fixed
             settings.fractal.general.logZoom += logIncrement;
@@ -704,7 +712,7 @@ namespace merutilm::rff2 {
         renderer->computeHNREGeneralIterateFex->setExtent({.width = iw, .height = ih});
         renderer->computeIgnoreIsolated->setExtent({.width = iw, .height = ih});
 
-        //visible buffer
+        // visible buffer
         renderer->pixelIterationBuffer->resize(iw, ih, useModular);
         renderer->displayModular();
         renderer->lastFrameIndex.reset();
@@ -1034,6 +1042,7 @@ namespace merutilm::rff2 {
 
                 if (success) {
                     loadSettingsFromRenderData(s);
+                    requests.requestAutoManagedSettings(s);
                     beforeIterationFill(s, requested);
                     success = fillIteration(start, s);
                 }
@@ -1047,7 +1056,7 @@ namespace merutilm::rff2 {
         });
     }
 
-    void RFF2::moveCursorToCenter() const {
+    void RFF2::moveCursorToCenter() {
         const auto data = getCurrentRenderData();
         if (!data || settings.fractal.hnre.lockLocationForHNRELoop)
             return;
@@ -1072,7 +1081,7 @@ namespace merutilm::rff2 {
         }
     }
 
-    void RFF2::beforeIterationFill(const Settings &s, const FractalSettings &requested) const {
+    void RFF2::beforeIterationFill(const Settings &s, const FractalSettings &requested) {
         if (settings.explore.autoMoveCursorToCenter) {
             moveCursorToCenter();
         }
@@ -1084,8 +1093,8 @@ namespace merutilm::rff2 {
             saveBackup(requested);
 
         assert(renderData->getReference());
-        const dex pixelSize = dex::ONE / rff_math::exp10(s.fractal.general.logZoom) /
-                              dex(s.render.display.clarityMultiplier);
+        const dex pixelSize =
+                dex::ONE / rff_math::exp10(s.fractal.general.logZoom) / dex(s.render.display.clarityMultiplier);
         renderer->pixelIterationBuffer->reloadIterationBuf(
                 renderData->getPeriodMat(), s.fractal.perturbation.logMaxIteration,
                 renderData->getPerturbator()->calcEscapeTransform(pixelSize), !s.render.computeShader.use);
@@ -1099,7 +1108,15 @@ namespace merutilm::rff2 {
         }
     }
 
-    void RFF2::loadSettingsFromRenderData(Settings &s) const { s.fractal = renderData->fractalSettings; }
+    void RFF2::loadSettingsFromRenderData(Settings &s) const {
+        s.fractal = renderData->fractalSettings;
+    }
+
+
+    void RFF2::applyExportedAutoManagedSettings(std::shared_ptr<Settings> s) {
+        //auto managed settings are displayed here
+        settings.fractal.perturbation.logMaxIteration = s->fractal.perturbation.logMaxIteration;
+    }
 
     bool RFF2::isReferenceTooDeep(const Settings &s) const {
         if (!renderData || !renderData->getReference())
@@ -1110,7 +1127,7 @@ namespace merutilm::rff2 {
                reference.calcHighestDcMax(dcMax) > dex(Constants::Fractal::HNRE_MAX_DC_RADIUS);
     }
 
-    bool RFF2::isLoopAvailable(const FractalSettings &frt) const {
+    bool RFF2::isLoopAvailable(const FractalSettings &frt) {
         const auto data = getCurrentRenderData();
         return data && data->getReference() &&
                data->fractalSettings.hnre.hnrePeriodRequests.getRaw() == frt.hnre.hnrePeriodRequests.getRaw() &&
@@ -1257,7 +1274,8 @@ namespace merutilm::rff2 {
             const ReferenceDataBase &reference = *renderData->getReference();
             const bool special = renderData->fractalSettings.hnre.hnreInterferenceTolerancePower == 0;
             if (special && reference.chainCount() != reference.hnreCount()) {
-                Utilities::updateNotice("\"Compute shader\" feature in HNRE-Special reference with non-diagonal periods");
+                Utilities::updateNotice(
+                        "\"Compute shader\" feature in HNRE-Special reference with non-diagonal periods");
                 return false;
             }
 

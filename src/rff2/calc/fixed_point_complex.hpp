@@ -19,7 +19,6 @@ namespace merutilm::rff2 {
 
     struct fixed_point_complex;
 
-
     using op_thread_pool =
             spin_thread_pool<fixed_point_complex *, const fixed_point_complex *, const fixed_point_complex *>;
 

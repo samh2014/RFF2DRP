@@ -51,5 +51,4 @@ publish.sh
 *.zip
 
 # Design documents
-*.md
-!README.md
+docs

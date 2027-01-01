@@ -234,13 +234,15 @@ namespace merutilm::rff2 {
 
         void recomputeThreaded(RecomputeMode recomputeMode);
 
-        void moveCursorToCenter() const;
+        void moveCursorToCenter();
 
-        void beforeIterationFill(const Settings &s, const FractalSettings &requested) const;
+        void beforeIterationFill(const Settings &s, const FractalSettings &requested);
 
         static void matchSettingsBeforeCreatingRenderData(Settings &s);
 
         void loadSettingsFromRenderData(Settings &s) const;
+
+        void applyExportedAutoManagedSettings(std::shared_ptr<Settings> s);
 
         /**
          * Whether the reused reference is made for a much deeper zoom than the given settings. The last captured period
@@ -249,7 +251,7 @@ namespace merutilm::rff2 {
         [[nodiscard]] bool isReferenceTooDeep(const Settings &s) const;
 
         /** Whether the captured rows of the current reference can be repeated. */
-        [[nodiscard]] bool isLoopAvailable(const FractalSettings &frt) const;
+        [[nodiscard]] bool isLoopAvailable(const FractalSettings &frt);
 
         /** Changes the zoom of the loop. The reference is generated only if its number type is not available. */
         RFFResult prepareLoop(double startTime, const Settings &s, dex dcMax);
@@ -288,7 +290,7 @@ namespace merutilm::rff2 {
         [[nodiscard]] ParallelRenderState &getState() { return state; }
 
         /** The render thread can replace the data at any time, so it must be kept while it is used. */
-        [[nodiscard]] std::shared_ptr<MB2RenderDataBase> getCurrentRenderData() const {
+        [[nodiscard]] std::shared_ptr<MB2RenderDataBase> getCurrentRenderData() {
             std::scoped_lock lock(requests.recomputeMutex);
             return renderData;
         }
@@ -371,6 +373,8 @@ namespace merutilm::rff2 {
         auto getFnCreatingTable(double startTime);
 
         auto getFnRefCalc(double startTime);
+
+        auto getFnPublishRenderData();
 
     protected:
         void renderImGui() override;
@@ -766,6 +770,12 @@ namespace merutilm::rff2 {
                 setStatusMessage(Constants::Status::TIME_STATUS,
                                  std::format("Time : {}", Utilities::formatTime(time - startTime)));
             }
+        };
+    }
+
+    inline auto RFF2::getFnPublishRenderData() {
+        return [this](std::shared_ptr<MB2RenderDataBase> data) {
+            setCurrentRenderData(std::move(data));
         };
     }
 } // namespace merutilm::rff2

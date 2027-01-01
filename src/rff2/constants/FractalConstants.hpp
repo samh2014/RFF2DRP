@@ -20,24 +20,34 @@ namespace merutilm::rff2::Constants::Fractal {
     constexpr float BAILOUT_THRESHOLD_ITERATION_SMOOTHING_METHOD = 64;
     constexpr size_t MAX_PALETTE_LEN = 1000000;
     constexpr size_t MAX_PALETTE_LEVELS = 8;
+
+    constexpr double MIN_LOG_MAX_ITERATION = 3;
+
     // the levels and their powers
     constexpr size_t MAX_PALETTE_LAYERS = 32; // Same as PALETTE_LAYER_COUNT of the shader
+
     // The ratio of the longest period to the shortest period which is displayed by the pixel. The shorter one is found from
     // the remainder of the longest one, so it must be precise enough. It is also the maximum multiplier, so two adjacent
     // layers can always be displayed together.
     constexpr uint32_t MAX_PALETTE_PERIOD_RANGE = 10000000; // Same as PALETTE_PERIOD_RANGE of the shader
+
     // The center weight of the palette is 1 within this times the longer side, and it is proportional to the distance from
     // the center outside. The edge is still proportional after it is zoomed out 2 times, so it must not exceed 1/4
     constexpr float PALETTE_CENTER_RADIUS = 0.25f; // Same as PALETTE_CENTER_RADIUS of the shader
+
     // How many times the period of the palette is repeated in the height of the image. See ShdPaletteSettings
     constexpr float MIN_PALETTE_REPETITION = 0.1f;
     constexpr float MAX_PALETTE_REPETITION = 1000;
+
     // the end must be greater than the beginning, because the result of smoothstep() is undefined if they are the same
     constexpr float MIN_PALETTE_REPETITION_RATIO = 1.1f;
+
     // Power Count is initialized to the largest one which does not exceed this
     constexpr uint32_t DEFAULT_PALETTE_POWER_RANGE = 1000000;
+
     // the lower levels are not visible at all if the level is opaque
     constexpr float DEFAULT_PALETTE_OPACITY = 0.5f;
+
     // the product of this and the 64-bit iteration is representable
     constexpr double MAX_MODULAR_LENGTH = 1e288;
     constexpr size_t MAX_GRADIENT_KEYS = 64;

@@ -12,6 +12,7 @@ namespace merutilm::rff2 {
 
     template<typename... Args>
     class spin_thread_pool {
+
         std::vector<std::unique_ptr<spin_thread<Args...>>> pool;
 
     public:
@@ -22,7 +23,7 @@ namespace merutilm::rff2 {
         spin_thread_pool(spin_thread_pool&&) = delete;
         spin_thread_pool& operator=(spin_thread_pool&&) = delete;
 
-        template<typename F> requires std::is_invocable_r_v<void, F, Args...>
+        template<typename F>
         void add_func(F &&func) {
             pool.emplace_back(std::make_unique<spin_thread<Args...>>(std::forward<F>(func)));
         }
@@ -48,7 +49,7 @@ namespace merutilm::rff2 {
                 t->wait();
             }
         }
-        
+
         [[nodiscard]] bool is_empty() const {
             return pool.empty();
         }

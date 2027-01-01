@@ -118,7 +118,7 @@ namespace merutilm::rff2::Utilities {
     }
 
     inline std::string numToString(const dex num) {
-        if (num >= dex(1.0e10)) {
+        if (num >= dex(1.0e15)) {
             return num.to_string();
         }else {
             return formatThousands(static_cast<int64_t>(num));

@@ -80,35 +80,38 @@ namespace merutilm::rff2 {
 
         panel.beginCard("Iterations");
 
-        auto &calc = app.getSettings().fractal;
-        automaticIterations(app, panel);
-        ImGui::BeginDisabled(calc.perturbation.autoMaxIteration);
-        panel.inputDouble("Log Max Iteration", &calc.perturbation.logMaxIteration);
+        auto &frt = app.getSettings().fractal;
+
+        panel.checkbox("Auto Iterations", &frt.perturbation.autoMaxIteration);
+        panel.help("The maximum iteration is determined by the period of the reference.");
+
+        ImGui::BeginDisabled(frt.perturbation.autoMaxIteration);
+        panel.inputDouble("Log Max Iteration", &frt.perturbation.logMaxIteration);
         ImGui::EndDisabled();
         panel.help("Set the logarithm of maximum iteration. It is disabled when Auto iteration is enabled.");
 
 
-        ImGui::BeginDisabled(!calc.perturbation.autoMaxIteration);
-        panel.inputScalar("Auto Iteration Multiplier", ImGuiDataType_U16, &calc.perturbation.autoIterationMultiplier);
+        ImGui::BeginDisabled(!frt.perturbation.autoMaxIteration);
+        panel.inputScalar("Auto Iteration Multiplier", ImGuiDataType_U16, &frt.perturbation.autoIterationMultiplier);
         ImGui::EndDisabled();
         panel.help("Set auto iteration multiplier. It is disabled when Auto iteration is disabled.");
 
-        if (panel.inputFloat("Bailout", &calc.general.bailout)) {
-            calc.general.bailout = std::clamp(calc.general.bailout, 2.001f, 32767.f);
+        if (panel.inputFloat("Bailout", &frt.general.bailout)) {
+            frt.general.bailout = std::clamp(frt.general.bailout, 2.001f, 32767.f);
         }
         panel.help("Sets The Bailout radius");
 
 
-        panel.inputScalar("Interior Detection", ImGuiDataType_U8, &calc.perturbation.interiorDetectRadiusPower);
+        panel.inputScalar("Interior Detection", ImGuiDataType_U8, &frt.perturbation.interiorDetectRadiusPower);
         panel.help("Set the interior detection threshold. It calculates the distance between the "
                    "previous and current z at the periodic point.\n"
                    "if the distance is smaller than \"10^-value\", this pixel is set to interior and "
                    "all subsequent iterations are skipped. Set 0 to disable it.");
 
-        panel.checkbox("Smooth Iteration", &calc.perturbation.smoothIteration);
+        panel.checkbox("Smooth Iteration", &frt.perturbation.smoothIteration);
         panel.help("Sets smooth iterations.");
 
-        absoluteIterationMode(app, panel);
+        panel.checkbox("Absolute Iteration Mode", &app.getSettings().fractal.perturbation.absoluteIterationMode);
         panel.endCard();
     }
 
@@ -143,13 +146,6 @@ namespace merutilm::rff2 {
         panel.endCard();
     }
 
-    void FnFractal::automaticIterations(RFF2 &app, SettingsPanel &panel) {
-        panel.checkbox("Auto Iterations", &app.getSettings().fractal.perturbation.autoMaxIteration);
-        panel.help("The maximum iteration is determined by the period of the reference.");
-    }
-    void FnFractal::absoluteIterationMode(RFF2 &app, SettingsPanel &panel) {
-        panel.checkbox("Absolute Iteration Mode", &app.getSettings().fractal.perturbation.absoluteIterationMode);
-    }
     void FnFractal::hnre(RFF2 &app, SettingsPanel &panel) {
         panel.beginCard("HNRE (Experimental)");
         auto &hnre = app.getSettings().fractal.hnre;

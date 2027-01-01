@@ -115,7 +115,7 @@ namespace merutilm::rff2 {
         using MB2RenderDataBase::MB2RenderDataBase;
 
         template<FnListeners::FnRefCalc FnRefCalc,
-             FnListeners::FnCreatingTable FnCreatingTable>
+             FnListeners::FnCreatingTable FnCreatingTable, FnListeners::FnPublishRenderData FnPublishRenderData>
         /**
          * The data is published after its reference is completed, because the other threads can read it.
          * The previous data is released first, not to keep two references in the memory.
@@ -124,7 +124,7 @@ namespace merutilm::rff2 {
                                CachedMemoryPool &buffer, dex dcMax, int64_t exp10, uint64_t refInitialCapacity,
                                FnRefCalc &&fnRefCalc,
                                FnCreatingTable &&fnCreatingTable,
-                               const std::function<void(std::shared_ptr<MB2RenderDataBase>)> &fnPublish);
+                               FnPublishRenderData &&fnPublish);
 
         RFFResult regenerateApprox(FnListeners::FnCreatingTableW &&fnCreatingTable) override;
 
@@ -150,12 +150,12 @@ namespace merutilm::rff2 {
 
     template<Number Num>
     template<FnListeners::FnRefCalc FnRefCalc,
-             FnListeners::FnCreatingTable FnCreatingTable>
+             FnListeners::FnCreatingTable FnCreatingTable, FnListeners::FnPublishRenderData FnPublishRenderData>
     RFFResult MB2RenderData<Num>::createRenderData(ParallelRenderState &state, const FractalSettings &frt, const bool computeShaderUsed,
                                CachedMemoryPool &buffer, const dex dcMax, const int64_t exp10, const uint64_t refInitialCapacity,
                                FnRefCalc &&fnRefCalc,
                                FnCreatingTable &&fnCreatingTable,
-                               const std::function<void(std::shared_ptr<MB2RenderDataBase>)> &fnPublish) {
+                               FnPublishRenderData &&fnPublish) {
         fnPublish(nullptr);
         const auto instance = std::make_shared<MB2RenderData>(state, frt, computeShaderUsed, buffer, dcMax);
         MB2ReferenceGenerator<Num, FnRefCalc> generator(state, frt.general, frt.reference, exp10, refInitialCapacity,
@@ -385,7 +385,7 @@ namespace merutilm::rff2 {
         auto &ptbSettings = fractalSettings.perturbation;
         if (ptbSettings.autoMaxIteration) {
             ptbSettings.logMaxIteration =
-                    std::max(ptbSettings.logMaxIteration,
+                    std::max(Constants::Fractal::MIN_LOG_MAX_ITERATION,
                              rff_math::log10(getMergedPeriod() * dex(ptbSettings.autoIterationMultiplier)));
         }
     }

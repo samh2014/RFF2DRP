@@ -63,7 +63,10 @@ namespace merutilm::rff2 {
             requires std::is_invocable_r_v<int, F, mpf_t, int>
         void init_data(int64_t exp10, F &&setter_exp2_getter);
 
-        static int64_t exp10_to_exp2div64(int64_t exp10);
+        [[nodiscard]] static int64_t exp10_to_exp2div64(int64_t exp10);
+
+        [[nodiscard]] int64_t current_precision() const;
+
         void add_n(int64_t value);
 
         /**
@@ -300,6 +303,11 @@ namespace merutilm::rff2 {
         auto exp2div64 = static_cast<int64_t>(static_cast<double>(exp10) / log10_2);
         exp2div64 = (exp2div64 - 63) / 64;
         return exp2div64;
+    }
+
+    inline int64_t fixed_point_decimal::current_precision() const {
+        constexpr double log10_2 = 0.301029995663981;
+        return static_cast<int64_t>(exp2div64 * 64 * log10_2);
     }
 
     inline void fixed_point_decimal::add_n(const int64_t value) {
@@ -647,7 +655,7 @@ namespace merutilm::rff2 {
         mp_limb_t *r = rhs.data;
         int64_t lhs_size = lhs.size;
         int64_t rhs_size = rhs.size;
-        const int64_t sgn = lhs_size * rhs_size;
+        const int32_t sgn = lhs.sgn() * rhs.sgn();
         lhs_size = std::abs(lhs_size);
         rhs_size = std::abs(rhs_size);
         int64_t result_size = lhs_size + rhs_size;
