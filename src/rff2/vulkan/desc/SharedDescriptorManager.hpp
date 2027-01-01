@@ -662,12 +662,14 @@ namespace merutilm::rff2::SharedDescriptorManager {
 
         void reset() const {
             const std::array<glm::vec4, 6> emptyPts{};
-            set(glm::vec2(0.0f, 0.0f), 0.0f, 0, emptyPts);
+            const std::array<glm::vec4, 32> emptyPyr{};
+            set(glm::vec2(0.0f, 0.0f), 0.0f, 0, emptyPts, emptyPyr);
         }
 
         void set(const glm::vec2 &positionDelta, const double logZoomDelta,
                  const int32_t inflectionCount = 0,
-                 const std::array<glm::vec4, 6> &inflectionPoints = {}) const {
+                 const std::array<glm::vec4, 6> &inflectionPoints = {},
+                 const std::array<glm::vec4, 32> &pyramidLayers = {}) const {
 
             using namespace SharedDescriptorTemplate;
             auto &smoothZoomUBO = desc.get<vkh::Uniform>(0, DescSmoothZoom::BINDING_SMOOTH_ZOOM_UBO);
@@ -681,6 +683,7 @@ namespace merutilm::rff2::SharedDescriptorManager {
             smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_3, inflectionPoints[3]);
             smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_4, inflectionPoints[4]);
             smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_INFLECTION_5, inflectionPoints[5]);
+            smoothZoomUBOHost.set(DescSmoothZoom::TARGET_SMOOTH_ZOOM_PYRAMID, pyramidLayers.data());
             smoothZoomUBO.update();
         }
     };

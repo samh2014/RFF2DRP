@@ -521,6 +521,7 @@ namespace merutilm::rff2::SharedDescriptorTemplate {
         static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_3 = 9;
         static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_4 = 10;
         static constexpr uint32_t TARGET_SMOOTH_ZOOM_INFLECTION_5 = 11;
+        static constexpr uint32_t TARGET_SMOOTH_ZOOM_PYRAMID = 12;
 
         void configure(vkh::Core &core, vkh::SharedResource &sharedResource,
                        std::vector<vkh::DescriptorManager> &managers) override {
@@ -538,6 +539,7 @@ namespace merutilm::rff2::SharedDescriptorTemplate {
             hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_3);
             hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_4);
             hdm.reserve<glm::vec4>(TARGET_SMOOTH_ZOOM_INFLECTION_5);
+            hdm.reserveArray<glm::vec4>(TARGET_SMOOTH_ZOOM_PYRAMID, 32);
             auto uniform =
                     std::make_unique<vkh::Uniform>(core, std::move(hdm), vkh::BufferLocalization::BIDIRECTIONAL, false);
             descManager.appendUBO(BINDING_SMOOTH_ZOOM_UBO, STAGE, std::move(uniform));

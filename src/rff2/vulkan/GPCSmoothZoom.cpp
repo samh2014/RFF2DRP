@@ -27,7 +27,7 @@ namespace merutilm::rff2 {
         resampleDesc.get<vkh::CombinedImageSampler>(0, BINDING_SAMPLE_SAMPLER)
                 .setImageContextMF(sic.getImageContextMF(SharedImageContextIndices::MF_MAIN_RENDER_IMAGE_SECONDARY));
         resampleDesc.get<vkh::CombinedImageSampler>(0, BINDING_SAMPLE_SNAPSHOT_SAMPLER)
-                .setImageContext(sic.getImageContext(SharedImageContextIndices::MAIN_RENDER_IMAGE_SNAPSHOT));
+                .setImageContext(sic.getImageContext(SharedImageContextIndices::MAIN_RENDER_IMAGE_PYRAMID));
 
 
         writeDescriptorMF([&resampleDesc](vkh::DescriptorUpdateQueue &queue, const uint32_t frameIndex) {

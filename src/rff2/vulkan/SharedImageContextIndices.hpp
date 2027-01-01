@@ -15,4 +15,5 @@ namespace merutilm::rff2::SharedImageContextIndices {
 
     // not multiframe
     static constexpr uint32_t MAIN_RENDER_IMAGE_SNAPSHOT = 0;
+    static constexpr uint32_t MAIN_RENDER_IMAGE_PYRAMID = 1;
 }

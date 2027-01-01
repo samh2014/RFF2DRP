@@ -577,6 +577,8 @@ namespace merutilm::rff2 {
                 recomputeFirstRefresh = false;
                 renderer->captureSnapshot = true;
             }
+            renderer->pendingSnapshotCenter = settings.fractal.reference.center;
+            renderer->pendingSnapshotLogZoom = settings.fractal.general.logZoom;
 
             renderer->updateStagingBuffer |= renderer->pixelIterationBuffer->fill();
             renderer->displayModular();
@@ -615,9 +617,36 @@ namespace merutilm::rff2 {
                 packPoint(glm::vec2(u, v));
             }
         }
+        std::array<glm::vec4, 32> pyramidPacked{};
+        {
+            const auto &curCenter = settings.fractal.reference.center;
+            const double curLogZoom = settings.fractal.general.logZoom;
+            const double curScale = std::pow(10.0, curLogZoom);
+            const auto [sw, sh] = rootWindowContext->getSwapchain().getSwapchainExtent();
+            const double aspect = (sw > 0 && sh > 0) ? (static_cast<double>(sw) / static_cast<double>(sh)) : 1.0;
+
+            for (uint32_t k = 0; k < RFF2Renderer::SNAPSHOT_PYRAMID_LAYERS; ++k) {
+                const auto &slot = renderer->snapshotPyramid[k];
+                if (!slot.valid) continue;
+                const double dz = slot.logZoom - curLogZoom;
+                if (std::abs(dz) > 12.0) continue;
+                fixed_point_complex a = slot.center;
+                fixed_point_complex b = curCenter;
+                const int64_t commonExp10 = -static_cast<int64_t>(std::max({slot.logZoom, curLogZoom, 18.0})) - 16;
+                a.set_exp10(commonExp10);
+                b.set_exp10(commonExp10);
+                fixed_point_complex diff(commonExp10);
+                fixed_point_complex::sub(diff, a, b);
+                const double dxWorld = static_cast<double>(diff.real) * curScale;
+                const double dyWorld = static_cast<double>(diff.imag) * curScale;
+                const float uvOffX = static_cast<float>(dxWorld / (4.0 * aspect));
+                const float uvOffY = static_cast<float>(-dyWorld / 4.0);
+                pyramidPacked[k] = glm::vec4(uvOffX, uvOffY, static_cast<float>(dz), 1.0f);
+            }
+        }
         renderer->descriptorStorage->smoothZoom->set(zoomAnimationInfo.targetMouseDragOffset +
                                                              zoomAnimationInfo.targetMouseZoomOffset,
-                                                     zoomAnimationInfo.targetLogZoomOffset, infCount, infPacked);
+                                                     zoomAnimationInfo.targetLogZoomOffset, infCount, infPacked, pyramidPacked);
     }
 
     void RFF2::applyShaderSettings(const Settings &s) const {
@@ -817,9 +846,20 @@ namespace merutilm::rff2 {
                                                                  VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT |
                                                                  VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                                                                  VK_IMAGE_USAGE_SAMPLED_BIT));
+        if (renderer) {
+            for (auto &slot : renderer->snapshotPyramid) slot.valid = false;
+            renderer->snapshotWriteLayer = 0;
+        }
         sharedImg.appendImageContext(MAIN_RENDER_IMAGE_SNAPSHOT,
                                      iiiGetter(internalImageExtent, VK_FORMAT_R16G16B16A16_UNORM,
                                                VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT));
+        {
+            auto pyrInfo = iiiGetter(internalImageExtent, VK_FORMAT_R16G16B16A16_UNORM,
+                                     VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+            pyrInfo.imageViewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+            pyrInfo.arrayLayers = RFF2Renderer::SNAPSHOT_PYRAMID_LAYERS;
+            sharedImg.appendImageContext(MAIN_RENDER_IMAGE_PYRAMID, std::move(pyrInfo));
+        }
         sharedImg.appendMultiframeImageContext(
                 MF_MAIN_RENDER_IMAGE_SECONDARY,
                 iiiGetter(internalImageExtent, VK_FORMAT_R16G16B16A16_UNORM,

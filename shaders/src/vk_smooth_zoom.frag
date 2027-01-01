@@ -17,7 +17,7 @@
 
 
 layout(set = 0, binding = 0) uniform sampler2D canvas;
-layout(set = 0, binding = 1) uniform sampler2D snapshot;
+layout(set = 0, binding = 1) uniform sampler2DArray snapshot;
 
 
 layout(location = 0) in vec3 fragColor;
@@ -50,6 +50,27 @@ void main() {
     if (smooth_zoom_settings.inflection_count > 0 || is_computed(get_log_iteration(ivec2(floor(coord * iteration_info_settings.extent))))) {
         color = texture(canvas, coord);
     } else {
-        color = texture(snapshot, coord);
+        int bestLayer = -1;
+        float bestScore = 1e9;
+        vec2 bestUv = coord;
+        for (int i = 0; i < 32; ++i) {
+            vec4 p = smooth_zoom_settings.pyramid[i];
+            if (p.w < 0.5f) continue;
+            float scale = exp2(p.z * 3.321928094887362f);
+            vec2 lUv = (coord - 0.5f - p.xy) * scale + 0.5f;
+            if (lUv.x >= 0.001f && lUv.x <= 0.999f && lUv.y >= 0.001f && lUv.y <= 0.999f) {
+                float score = (p.z >= -0.05f) ? abs(p.z) : (100.0f + abs(p.z));
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestLayer = i;
+                    bestUv = lUv;
+                }
+            }
+        }
+        if (bestLayer >= 0) {
+            color = texture(snapshot, vec3(bestUv, float(bestLayer)));
+        } else {
+            color = texture(snapshot, vec3(coord, 0.0f));
+        }
     }
 }

@@ -9,6 +9,7 @@ layout(set = DESC_SMOOTH_ZOOM, binding = 0) uniform SmoothZoomUBO{
     int _pad1;
     int _pad2;
     vec4 inflection_points[6];
+    vec4 pyramid[32];
 } smooth_zoom_settings;
 
 #endif

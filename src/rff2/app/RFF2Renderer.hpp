@@ -4,6 +4,7 @@
 //
 
 #pragma once
+#include "../calc/fixed_point_complex.hpp"
 
 #include "vulkan-helper/engine/executor/RenderPassFullscreenRecorder.hpp"
 #include "vulkan-helper/engine/internal/RendererImGui.hpp"
@@ -72,7 +73,17 @@ namespace merutilm::rff2 {
 
         bool updateStagingBuffer = false;
         // true if the image of the last frame must be captured, to show it until the pixels are computed
+        static constexpr uint32_t SNAPSHOT_PYRAMID_LAYERS = 32;
+        struct SnapshotLayerMeta {
+            bool valid = false;
+            fixed_point_complex center{};
+            double logZoom = 0.0;
+        };
+        std::array<SnapshotLayerMeta, SNAPSHOT_PYRAMID_LAYERS> snapshotPyramid{};
+        uint32_t snapshotWriteLayer = 0;
         bool captureSnapshot = false;
+        fixed_point_complex pendingSnapshotCenter{};
+        double pendingSnapshotLogZoom = 0.0;
         // empty if the images are recreated and nothing is rendered yet
         std::optional<uint32_t> lastFrameIndex;
 
@@ -475,12 +486,27 @@ namespace merutilm::rff2 {
             const vkh::ImageContext &snapshot = sic.getImageContext(MAIN_RENDER_IMAGE_SNAPSHOT);
 
             // the frames in flight can be reading the snapshot
+            const vkh::ImageContext &pyramid = sic.getImageContext(MAIN_RENDER_IMAGE_PYRAMID);
+
             vkh::BarrierUtils::cmdImageMemoryBarrier(
                     cbh, snapshot.image, VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
                     VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1,
                     VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
 
             if (lastFrameIndex) {
+                const uint32_t dstLayer = snapshotWriteLayer % SNAPSHOT_PYRAMID_LAYERS;
+                snapshotWriteLayer = (dstLayer + 1) % SNAPSHOT_PYRAMID_LAYERS;
+
+                auto &slot = snapshotPyramid[dstLayer];
+                slot.valid = true;
+                slot.center = pendingSnapshotCenter;
+                slot.logZoom = pendingSnapshotLogZoom;
+
+                vkh::BarrierUtils::cmdImageMemoryBarrier(
+                        cbh, pyramid.image, VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+                        VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1,
+                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, SNAPSHOT_PYRAMID_LAYERS);
+
                 const vkh::ImageContext &result =
                         sic.getImageContextMF(MF_MAIN_RENDER_IMAGE_PRIMARY)[*lastFrameIndex];
                 vkh::BarrierUtils::cmdImageMemoryBarrier(
@@ -490,14 +516,38 @@ namespace merutilm::rff2 {
                         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                         VK_PIPELINE_STAGE_TRANSFER_BIT);
                 vkh::BufferImageContextUtils::cmdCopyEqualSizeImage(cbh, 0, result, snapshot);
+                VkImageCopy pyrCopy{};
+                pyrCopy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+                pyrCopy.srcOffset = {0, 0, 0};
+                pyrCopy.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, dstLayer, 1};
+                pyrCopy.dstOffset = {0, 0, 0};
+                pyrCopy.extent = {result.extent.width, result.extent.height, 1};
+                vkCmdCopyImage(cbh, result.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                               pyramid.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &pyrCopy);
                 vkh::BarrierUtils::cmdImageMemoryBarrier(
                         cbh, result.image, VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_SHADER_READ_BIT,
                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                         VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_PIPELINE_STAGE_TRANSFER_BIT,
                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+
+                vkh::BarrierUtils::cmdImageMemoryBarrier(
+                        cbh, pyramid.image, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                        VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, SNAPSHOT_PYRAMID_LAYERS);
             } else {
                 constexpr VkClearColorValue BLACK = {.float32 = {0, 0, 0, 1}};
                 vkh::BufferImageContextUtils::cmdClearImage(cbh, snapshot, BLACK);
+                vkh::BarrierUtils::cmdImageMemoryBarrier(
+                        cbh, pyramid.image, VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+                        VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1,
+                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, SNAPSHOT_PYRAMID_LAYERS);
+                vkh::BufferImageContextUtils::cmdClearImage(cbh, pyramid, BLACK);
+                vkh::BarrierUtils::cmdImageMemoryBarrier(
+                        cbh, pyramid.image, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
+                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                        VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, SNAPSHOT_PYRAMID_LAYERS);
             }
 
             vkh::BarrierUtils::cmdImageMemoryBarrier(
